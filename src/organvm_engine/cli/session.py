@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -258,6 +259,23 @@ def cmd_session_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _inside_git_worktree(path: Path) -> bool:
+    """True when ``path`` (or its nearest existing ancestor) is in a git work tree."""
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(probe), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
 def cmd_session_export(args: argparse.Namespace) -> int:
     """Export a session as a praxis-perpetua review + prompts extract.
 
@@ -273,6 +291,8 @@ def cmd_session_export(args: argparse.Namespace) -> int:
         else _default_praxis_sessions()
     )
     dry_run = getattr(args, "dry_run", False)
+    allow_untracked = getattr(args, "allow_untracked", False)
+    tracked = _inside_git_worktree(output_dir)
 
     jsonl_path = find_session(session_id)
     if not jsonl_path:
@@ -299,7 +319,16 @@ def cmd_session_export(args: argparse.Namespace) -> int:
         print(f"Review: {len(review_content)} chars")
         pcount = prompts_content.count("### P")
         print(f"Prompts: {len(prompts_content)} chars, {pcount} extracted")
+        if not tracked:
+            print(f"WARNING: {output_dir} is not inside a git work tree; "
+                  "a real export would be refused without --allow-untracked.")
         return 0
+
+    if not tracked and not allow_untracked:
+        print(f"Refusing to export: {output_dir} is not inside a git work tree.", file=sys.stderr)
+        print("Exports written there have no local:remote custody. Point --output at a "
+              "tracked repository, or pass --allow-untracked to write anyway.", file=sys.stderr)
+        return 1
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
