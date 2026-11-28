@@ -1684,6 +1684,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Preview without writing",
     )
+    sess_export.add_argument(
+        "--allow-untracked",
+        action="store_true",
+        help="Write even when --output is not inside a git work tree (no remote custody)",
+    )
 
     sess_transcript = sess_sub.add_parser(
         "transcript",
