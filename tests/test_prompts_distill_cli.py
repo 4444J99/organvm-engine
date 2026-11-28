@@ -41,6 +41,7 @@ def test_dry_run_missing_default_input_json_status(tmp_path, monkeypatch, capsys
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "skipped_missing_default_input"
     assert payload["input"] == str(tmp_path / "clipboard-prompts.json")
+    assert f"--input {tmp_path / 'ai-prompts-clipboard-export.json'}" in payload["next"]
 
 
 def test_explicit_missing_input_still_fails(tmp_path, monkeypatch, capsys):

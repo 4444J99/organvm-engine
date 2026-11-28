@@ -207,6 +207,13 @@ def cmd_prompts_distill(args: argparse.Namespace) -> int:
 
     if not input_path.exists():
         if not input_path_str and dry_run:
+            # `prompts clipboard` writes ai-prompts-clipboard-export.json, not the
+            # default name, so point at an explicit --input workflow.
+            export_path = input_path.parent / "ai-prompts-clipboard-export.json"
+            next_step = (
+                f"organvm prompts clipboard --output-dir {input_path.parent} && "
+                f"organvm prompts distill --dry-run --input {export_path}"
+            )
             # Closeout runs `prompts distill --dry-run` with the default input.
             # A missing default export means there is nothing to detect yet;
             # report that explicitly instead of failing the closeout step.
@@ -214,11 +221,11 @@ def cmd_prompts_distill(args: argparse.Namespace) -> int:
                 print(json_mod.dumps({
                     "status": "skipped_missing_default_input",
                     "input": str(input_path),
-                    "next": "organvm prompts clipboard",
+                    "next": next_step,
                 }, indent=2))
             else:
                 print(f"SKIPPED: default input not found: {input_path}")
-                print("Nothing to distill. Run `organvm prompts clipboard` to generate it.")
+                print(f"Nothing to distill. To create an input: {next_step}")
             return 0
         print(f"Input file not found: {input_path}", file=sys.stderr)
         print("Run `organvm prompts clipboard` first to generate clipboard prompts.")
