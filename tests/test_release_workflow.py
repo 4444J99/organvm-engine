@@ -38,6 +38,17 @@ def test_rollback_version_is_not_hardcoded():
 
 def test_workflow_inventory_ontologia_pinned_to_full_sha():
     text = (WORKFLOWS / "workflow-inventory.yml").read_text()
-    match = re.search(r"organvm-ontologia\.git@([^\"\s]+)", text)
-    assert match, "organvm-ontologia install must name a ref"
-    assert re.fullmatch(r"[0-9a-f]{40}", match.group(1))
+    steps = yaml.safe_load(text)["jobs"]["workflow-inventory"]["steps"]
+    fetch = [
+        s for s in steps
+        if str(s.get("uses", "")).startswith("actions/checkout@")
+        and s.get("with", {}).get("repository") == "4444J99/organvm-ontologia"
+    ]
+    assert len(fetch) == 1, "organvm-ontologia must be fetched by one checkout step"
+    assert re.fullmatch(r"[0-9a-f]{40}", str(fetch[0]["with"].get("ref", ""))), (
+        "organvm-ontologia checkout must pin a full commit SHA"
+    )
+    path = fetch[0]["with"]["path"]
+    installs = "\n".join(str(s.get("run", "")) for s in steps)
+    assert f"pip install ./{path}" in installs
+    assert "git+https://github.com/" not in installs, "no unpinned git install"
