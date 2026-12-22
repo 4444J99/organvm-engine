@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 from pathlib import Path
 
 import pytest
@@ -239,12 +241,13 @@ def test_every_form_carries_the_declared_delivery_and_commit_pins():
         assert (
             f"- **Consumes** ← `4444J99/organvm-engine`: validator at `{ENGINE_PIN}`\n" in text
         ), form
-    for form in ("agents section", "agents pointer"):
+    # The section is written to docs/, the pointer to the repo root.
+    for form, up in (("agents section", "../../.."), ("agents pointer", "../..")):
         text = blocks[form]
         assert "swarm. Delivery: `reference-only`.\n" in text, form
         assert (
             "- **Consume** `schema` from [`organvm-iv-taxis/schema-definitions`]"
-            f"(../../organvm-iv-taxis/schema-definitions/CLAUDE.md) at `{SCHEMA_PIN}`\n" in text
+            f"({up}/organvm-iv-taxis/schema-definitions/CLAUDE.md) at `{SCHEMA_PIN}`\n" in text
         ), form
         validator = next(line for line in text.splitlines() if "`validator`" in line)
         assert validator.endswith(f" at `{ENGINE_PIN}`"), form
@@ -376,7 +379,13 @@ def test_sync_all_writes_identity_pointers_for_a_seeded_repo(tmp_path, registry)
         in agents
     )
     # The reader still goes to the document, never to the pointer.
-    assert read_generated_context(repo) == (repo / DOCUMENT).read_text()
+    document = (repo / DOCUMENT).read_text()
+    assert read_generated_context(repo) == document
+    # Each file's link starts at its own directory, so both reach the target.
+    target = root / "organvm-iv-taxis" / "schema-definitions" / "CLAUDE.md"
+    for path, text in ((repo / "AGENTS.md", agents), (repo / DOCUMENT, document)):
+        links = re.findall(r"\[`organvm-iv-taxis/schema-definitions`\]\(([^)]+)\)", text)
+        assert [os.path.normpath(path.parent / link) for link in links] == [str(target)], path
 
 
 # ── pointer written, full context in docs/organvm-context.md ──────────

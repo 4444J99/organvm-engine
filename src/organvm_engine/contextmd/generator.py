@@ -185,11 +185,13 @@ def _relative_context_link(
     to_owner: str,
     to_repo: str,
     registry: dict,
+    from_file: str,
 ) -> str | None:
-    """Relative link from one repo dir to another repo's CLAUDE.md, or None.
+    """Relative link from a file in one repo to another repo's CLAUDE.md, or None.
 
-    The link is workspace-relative: the consuming repo lives at
-    ``<from-organ-dir>/<from-repo>`` and the target at
+    The link is workspace-relative and starts at the directory holding
+    ``from_file``, the repo-relative path of the file that will carry it: the
+    consuming repo lives at ``<from-organ-dir>/<from-repo>`` and the target at
     ``<to-owner>/<to-repo>`` (a declared owner doubles as its organ directory
     in this topology). Only when the declared owner names a known workspace
     directory and the target repo resolves in the registry; otherwise None
@@ -209,7 +211,7 @@ def _relative_context_link(
     except ValueError:
         return None
     target = PurePosixPath(to_owner) / to_repo / CONTEXT_DOCUMENT_PATH
-    start = PurePosixPath(from_dir) / from_repo
+    start = (PurePosixPath(from_dir) / from_repo / from_file).parent
     return os.path.relpath(str(target), start=str(start))
 
 
@@ -459,11 +461,15 @@ def _agents_identity_lines(
     registry: dict,
     seed: dict | None,
     organ_key: str,
+    *,
+    from_file: str,
 ) -> tuple[str, str, str]:
     """The subscription / produces / consumes blocks for an AGENTS.md section.
 
     Shared by generate_agents_section and the agents-form identity pointer,
-    so the pointer carries exactly the lines the context document renders.
+    so the pointer carries the lines the context document renders. Only the
+    depth of a relative link differs: ``from_file`` is the repo-relative path
+    of the file the lines are written to.
     A consume whose target is a co-located workspace repo links relatively
     (the form downstream contracts pin); external or unresolvable targets
     keep the remote blob URL, as the receipt references do.
@@ -524,6 +530,7 @@ def _agents_identity_lines(
                         to_owner=owner,
                         to_repo=repo,
                         registry=registry,
+                        from_file=from_file,
                     )
                     link = relative if relative is not None else reference["url"]
                     source_link = f"[`{reference['repository']}`]({link})"
@@ -545,7 +552,7 @@ def generate_agents_section(
     seed: dict | None = None,
     timestamp: str | None = None,
 ) -> str:
-    """Generate the auto-generated section for AGENTS.md."""
+    """Generate the full agent context, as written to the context document."""
 
     result = _context_repository(registry, repo_name, org)
     if not result:
@@ -556,6 +563,7 @@ def generate_agents_section(
 
     subs_block, produces_block, consumes_block = _agents_identity_lines(
         repo_name, org, registry, seed, organ_key,
+        from_file=CONTEXT_DOCUMENT_RELPATH,
     )
 
     # Simple governance for agents
@@ -1606,6 +1614,7 @@ def generate_agents_identity_block(
     organ_data = registry.get("organs", {}).get(organ_key, {})
     subs_block, produces_block, consumes_block = _agents_identity_lines(
         repo_name, org, registry, seed, organ_key,
+        from_file="AGENTS.md",
     )
     delivery = _declared_delivery(seed)
     return "\n".join(
