@@ -29,6 +29,7 @@ T2 = "2026-11-16T10:05:00Z"
 
 EXPECTED_POINTER = (
     f"{AUTO_START}\n"
+    "If `.conductor/active-handoff.md` exists, read it before any work.\n"
     "Generated system context (organ, edges, directives, task queue, density) is in "
     "`docs/organvm-context.md`.\n"
     "Read it when you need it; it is refreshed by `organvm context sync --write`. "
@@ -175,6 +176,8 @@ def test_identity_pointer_for_claude_carries_the_arrow_edges():
     assert "- **Produces** → `ORGAN-V`: essay-templates" in pointer
     assert "- **Consumes** ← `organvm-iv-taxis/schema-definitions`: schema" in pointer
     assert "Generated system context" in pointer
+    # the handoff rule must bind before work, so it may not sit only in the document read on demand
+    assert "If `.conductor/active-handoff.md` exists, read it before any work." in pointer
     assert f"Last synced: {T1}" in pointer
     inside = pointer.split(AUTO_START, 1)[1].split(AUTO_END, 1)[0]
     assert is_pointer_block(inside)
