@@ -1,5 +1,7 @@
 """Remote-parity and provenance tests for generated AGENTS dependency links."""
 
+import pytest
+
 from organvm_engine.contextmd.generator import (
     generate_agents_section,
     resolve_agents_remote_references,
@@ -123,12 +125,15 @@ def test_co_located_consume_links_relatively_inside_the_workspace() -> None:
     assert "github.com/organvm-iv-taxis/schema-definitions" not in section
 
 
-def test_a_shared_account_target_links_to_its_registered_organ_directory() -> None:
+@pytest.mark.parametrize("registered_owner", ["4444J99", "4444j99"])
+def test_a_shared_account_target_links_to_its_registered_organ_directory(
+    registered_owner: str,
+) -> None:
     # 4444J99 is both a workspace directory and the account that owns repos of
     # every organ, so the account name alone does not say where a repo lives.
     registry = _registry()
     registry["organs"]["META-ORGANVM"]["repositories"].append(
-        {"name": "organvm-engine", "org": "4444J99"},
+        {"name": "organvm-engine", "org": registered_owner},
     )
     registry["organs"]["PERSONAL"] = {
         "name": "Personal",

@@ -215,7 +215,9 @@ def _relative_context_link(
         return None
     to_organ_key, to_entry = resolved
     to_dir = to_owner
-    if to_entry.get("org") == to_owner:
+    registered_owner = to_entry.get("org")
+    # GitHub owner names ignore case, and the registry holds more than one spelling.
+    if isinstance(registered_owner, str) and registered_owner.casefold() == to_owner.casefold():
         to_dir = registry_key_to_dir().get(to_organ_key, to_owner)
     target = PurePosixPath(to_dir) / to_repo / CONTEXT_DOCUMENT_PATH
     start = (PurePosixPath(from_dir) / from_repo / from_file).parent
