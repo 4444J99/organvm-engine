@@ -193,8 +193,10 @@ def _relative_context_link(
     ``from_file``, the repo-relative path of the file that will carry it: the
     consuming repo lives at ``<from-organ-dir>/<from-repo>`` and the target at
     ``<to-owner>/<to-repo>`` (a declared owner doubles as its organ directory
-    in this topology). Only when the declared owner names a known workspace
-    directory and the target repo resolves in the registry; otherwise None
+    in this topology). When the declared owner is the GitHub owner the registry
+    records, one account can own repos of every organ, so the directory is that
+    of the target's registered organ. Only when the declared owner names a known
+    workspace directory and the target repo resolves in the registry; otherwise None
     and the caller keeps the remote blob URL, so external or unresolvable
     targets stay remote and receipted (see test_contextmd_remote_links).
     """
@@ -206,11 +208,18 @@ def _relative_context_link(
     if to_owner not in dir_to_registry_key():
         return None
     try:
-        if _context_repository(registry, to_repo, to_owner) is None:
-            return None
+        resolved = _context_repository(registry, to_repo, to_owner)
     except ValueError:
         return None
-    target = PurePosixPath(to_owner) / to_repo / CONTEXT_DOCUMENT_PATH
+    if resolved is None:
+        return None
+    to_organ_key, to_entry = resolved
+    to_dir = to_owner
+    registered_owner = to_entry.get("org")
+    # GitHub owner names ignore case, and the registry holds more than one spelling.
+    if isinstance(registered_owner, str) and registered_owner.casefold() == to_owner.casefold():
+        to_dir = registry_key_to_dir().get(to_organ_key, to_owner)
+    target = PurePosixPath(to_dir) / to_repo / CONTEXT_DOCUMENT_PATH
     start = (PurePosixPath(from_dir) / from_repo / from_file).parent
     return os.path.relpath(str(target), start=str(start))
 
