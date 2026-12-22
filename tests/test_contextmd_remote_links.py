@@ -123,6 +123,50 @@ def test_co_located_consume_links_relatively_inside_the_workspace() -> None:
     assert "github.com/organvm-iv-taxis/schema-definitions" not in section
 
 
+def test_a_shared_account_target_links_to_its_registered_organ_directory() -> None:
+    # 4444J99 is both a workspace directory and the account that owns repos of
+    # every organ, so the account name alone does not say where a repo lives.
+    registry = _registry()
+    registry["organs"]["META-ORGANVM"]["repositories"].append(
+        {"name": "organvm-engine", "org": "4444J99"},
+    )
+    registry["organs"]["PERSONAL"] = {
+        "name": "Personal",
+        "repositories": [{"name": "portfolio", "org": "4444J99"}],
+    }
+    seed = {
+        "consumes": [
+            {"type": "validator", "source": "4444J99/organvm-engine"},
+            {"type": "site", "source": "4444J99/portfolio"},
+        ],
+    }
+
+    section = generate_agents_section(
+        "schema-definitions", "organvm-iv-taxis", registry, seed,
+    )
+
+    assert "(../../../meta-organvm/organvm-engine/CLAUDE.md)" in section
+    assert "(../../../4444J99/portfolio/CLAUDE.md)" in section
+
+
+def test_a_declared_organ_directory_wins_over_the_registered_organ() -> None:
+    # The registry owner differs from the declared one, so the declaration
+    # names the directory: the form editorial-standards pins.
+    registry = _registry()
+    for organ in registry["organs"].values():
+        organ["repositories"] = [
+            repo for repo in organ["repositories"] if repo["name"] != "schema-definitions"
+        ]
+    registry["organs"]["META-ORGANVM"]["repositories"].append(
+        {"name": "schema-definitions", "org": "4444J99"},
+    )
+    seed = {"consumes": [{"type": "schema", "source": "organvm-iv-taxis/schema-definitions"}]}
+
+    section = generate_agents_section("broker", "organvm", registry, seed)
+
+    assert "(../../../organvm-iv-taxis/schema-definitions/CLAUDE.md)" in section
+
+
 def test_same_name_consumer_prefers_default_owner() -> None:
     registry = _registry()
     registry["organs"]["META-ORGANVM"]["repositories"].extend([
