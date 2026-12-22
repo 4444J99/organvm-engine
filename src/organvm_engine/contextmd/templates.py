@@ -72,6 +72,7 @@ This repo participates in the **{organ_key} ({organ_name})** swarm.{delivery_sen
 
 POINTER_SECTION = """\
 <!-- ORGANVM:AUTO:START -->
+If `.conductor/active-handoff.md` exists, read it before any work.
 Generated system context (organ, edges, directives, task queue, density) is in `{context_path}`.
 Read it when you need it; it is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
 <!-- ORGANVM:AUTO:END -->"""
@@ -90,6 +91,7 @@ IDENTITY_POINTER_SECTION = """\
 <!-- ORGANVM:AUTO:START -->
 {identity_block}
 
+If `.conductor/active-handoff.md` exists, read it before any work.
 Generated system context (organ, edges, directives, task queue, density) is in `{context_path}`.
 Read it when you need it; it is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
 <!-- ORGANVM:AUTO:END -->"""

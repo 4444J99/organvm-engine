@@ -60,7 +60,7 @@ def test_block_text_moves_verbatim_and_the_pointer_keeps_the_blocks_own_stamp(tm
     assert f"*Last synced: {STAMP}*" in claude
     (item,) = report.by_action("migrate")
     assert item.words_before == len(legacy_block().replace(AUTO_START, "").replace(AUTO_END, "").split())
-    assert item.words_after == 29
+    assert item.words_after == 37
     assert item.document == "created"
     assert not report.by_action("error")
 
