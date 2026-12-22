@@ -16,7 +16,7 @@ REPO_SECTION = """\
 ## System Context (auto-generated — do not edit)
 
 **Organ:** {organ_key} ({organ_name}) | **Tier:** {tier} | **Status:** {promotion_status}
-**Org:** `{org}` | **Repo:** `{repo_name}`
+**Org:** `{org}` | **Repo:** `{repo_name}`{delivery_field}
 
 ### Edges
 {edges_block}
@@ -50,7 +50,7 @@ AGENTS_SECTION = """\
 <!-- ORGANVM:AUTO:START -->
 ## Agent Context (auto-generated — do not edit)
 
-This repo participates in the **{organ_key} ({organ_name})** swarm.
+This repo participates in the **{organ_key} ({organ_name})** swarm.{delivery_sentence}
 
 ### Active Subscriptions
 {subscriptions_block}
