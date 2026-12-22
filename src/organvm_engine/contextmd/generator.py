@@ -9,6 +9,7 @@ for auto-generated sections at each level (repo, organ, workspace).
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -273,6 +274,31 @@ def _context_repository(registry: dict, repo_name: str, owner: str) -> tuple[str
     raise ValueError(f"ambiguous context repository identity: {owner}/{repo_name}")
 
 
+_COMMIT_PIN = re.compile(r"[0-9a-f]{40}")
+_DELIVERY_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def _pin_suffix(consumed: dict) -> str:
+    """`` at `<commit>` `` when a consumed edge's ``ref`` is a full commit id.
+
+    A branch, tag or shortened id can move or be ambiguous, so it is not
+    rendered as a pin; an edge without a commit ``ref`` keeps its plain line.
+    """
+    ref = consumed.get("ref")
+    if isinstance(ref, str) and _COMMIT_PIN.fullmatch(ref):
+        return f" at `{ref}`"
+    return ""
+
+
+def _declared_delivery(seed: dict | None) -> str:
+    """The seed's ``metadata.delivery`` name (such as reference-only), or ""."""
+    metadata = seed.get("metadata") if seed else None
+    delivery = metadata.get("delivery") if isinstance(metadata, dict) else None
+    if isinstance(delivery, str) and _DELIVERY_NAME.fullmatch(delivery):
+        return delivery
+    return ""
+
+
 def _repo_edges_lines(seed: dict | None) -> list[str]:
     """The Produces/Consumes arrow lines for a repo section, from its seed.
 
@@ -292,7 +318,9 @@ def _repo_edges_lines(seed: dict | None) -> list[str]:
             if isinstance(c, dict):
                 source = c.get("source") or "unspecified"
                 artifact = c.get("artifact") or c.get("type") or "unspecified"
-                edges.append(format_consumes_edge(source, artifact, c.get("event", "")))
+                edges.append(
+                    format_consumes_edge(source, artifact, c.get("event", "")) + _pin_suffix(c),
+                )
             else:
                 edges.append(f"- **Consumes** ← `{c}`")
     return edges
@@ -341,6 +369,7 @@ def generate_repo_section(
 
     governance_block = "\n".join(gov) if gov else "- *Standard ORGANVM governance applies*"
 
+    delivery = _declared_delivery(seed)
     section = REPO_SECTION.format(
         organ_key=organ_key,
         organ_name=organ_data.get("name", organ_key),
@@ -348,6 +377,7 @@ def generate_repo_section(
         promotion_status=repo_data.get("promotion_status", "LOCAL"),
         org=org,
         repo_name=repo_name,
+        delivery_field=f" | **Delivery:** `{delivery}`" if delivery else "",
         edges_block=edges_block,
         siblings_block=siblings_block,
         governance_block=governance_block,
@@ -499,7 +529,7 @@ def _agents_identity_lines(
                     source_link = f"[`{reference['repository']}`]({link})"
                 else:
                     source_link = f"`{source}`"
-                cons.append(f"- **Consume** `{art}` from {source_link}")
+                cons.append(f"- **Consume** `{art}` from {source_link}{_pin_suffix(c)}")
             else:
                 cons.append(f"- **Consume** `{c}`")
 
@@ -531,9 +561,11 @@ def generate_agents_section(
     # Simple governance for agents
     gov = ["- Adhere to unidirectional flow: I→II→III", "- Never commit secrets or credentials"]
 
+    delivery = _declared_delivery(seed)
     return AGENTS_SECTION.format(
         organ_key=organ_key,
         organ_name=organ_data.get("name", organ_key),
+        delivery_sentence=f" Delivery: `{delivery}`." if delivery else "",
         subscriptions_block=subs_block,
         produces_block=produces_block,
         consumes_block=consumes_block,
@@ -1538,11 +1570,13 @@ def generate_repo_identity_block(
     if resolved is None:
         return None
     organ_key, repo_data, organ_data = resolved
+    delivery = _declared_delivery(seed)
     lines = [
         f"**Organ:** {organ_key} ({organ_data.get('name', organ_key)})"
         f" | **Tier:** {repo_data.get('tier', 'standard')}"
         f" | **Status:** {repo_data.get('promotion_status', 'LOCAL')}",
-        f"**Org:** `{org}` | **Repo:** `{repo_name}`",
+        f"**Org:** `{org}` | **Repo:** `{repo_name}`"
+        + (f" | **Delivery:** `{delivery}`" if delivery else ""),
         "",
         "### Edges",
     ]
@@ -1573,9 +1607,11 @@ def generate_agents_identity_block(
     subs_block, produces_block, consumes_block = _agents_identity_lines(
         repo_name, org, registry, seed, organ_key,
     )
+    delivery = _declared_delivery(seed)
     return "\n".join(
         [
-            f"This repo participates in the **{organ_key} ({organ_data.get('name', organ_key)})** swarm.",
+            f"This repo participates in the **{organ_key} ({organ_data.get('name', organ_key)})** swarm."
+            + (f" Delivery: `{delivery}`." if delivery else ""),
             "",
             "### Active Subscriptions",
             subs_block,

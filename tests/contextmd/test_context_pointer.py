@@ -201,6 +201,86 @@ def test_identity_pointer_for_agents_uses_the_relative_schema_link():
     assert is_pointer_block(inside)
 
 
+SCHEMA_PIN = "2c2b7c8b0e841a4abde82230be88524d43f9b3c2"
+ENGINE_PIN = "5a11b04b663dc6936c3c300dd679e1987e8e66e9"
+
+
+def _editorial_blocks(seed: dict) -> dict[str, str]:
+    """Every generated form of the editorial context: both sections, both pointers."""
+    registry = _editorial_registry()
+    args = ("editorial-standards", "4444J99", registry, seed)
+    return {
+        "repo section": generate_repo_section(
+            *args, timestamp=T1, include_live_context=False,
+        ),
+        "agents section": generate_agents_section(*args, timestamp=T1),
+        "repo pointer": generate_identity_pointer("CLAUDE.md", *args, timestamp=T1),
+        "agents pointer": generate_identity_pointer("AGENTS.md", *args, timestamp=T1),
+    }
+
+
+def test_every_form_carries_the_declared_delivery_and_commit_pins():
+    seed = _editorial_seed()
+    seed["metadata"] = {"delivery": "reference-only"}
+    seed["consumes"][0]["ref"] = SCHEMA_PIN
+    seed["consumes"].append(
+        {"type": "validator", "source": "4444J99/organvm-engine", "ref": ENGINE_PIN},
+    )
+
+    blocks = _editorial_blocks(seed)
+
+    for form in ("repo section", "repo pointer"):
+        text = blocks[form]
+        assert "| **Repo:** `editorial-standards` | **Delivery:** `reference-only`\n" in text, form
+        assert (
+            "- **Consumes** ← `organvm-iv-taxis/schema-definitions`: schema"
+            f" at `{SCHEMA_PIN}`\n" in text
+        ), form
+        assert (
+            f"- **Consumes** ← `4444J99/organvm-engine`: validator at `{ENGINE_PIN}`\n" in text
+        ), form
+    for form in ("agents section", "agents pointer"):
+        text = blocks[form]
+        assert "swarm. Delivery: `reference-only`.\n" in text, form
+        assert (
+            "- **Consume** `schema` from [`organvm-iv-taxis/schema-definitions`]"
+            f"(../../organvm-iv-taxis/schema-definitions/CLAUDE.md) at `{SCHEMA_PIN}`\n" in text
+        ), form
+        validator = next(line for line in text.splitlines() if "`validator`" in line)
+        assert validator.endswith(f" at `{ENGINE_PIN}`"), form
+
+
+def test_an_undeclared_delivery_or_pin_is_never_invented():
+    for form, text in _editorial_blocks(_editorial_seed()).items():
+        assert "elivery:" not in text, form
+        assert " at `" not in text, form
+
+
+@pytest.mark.parametrize("ref", [
+    "main", "v1.2.0", SCHEMA_PIN[:12], SCHEMA_PIN.upper(), SCHEMA_PIN + "0", SCHEMA_PIN + "\n", "", None, 7,
+])
+def test_a_ref_that_is_not_a_full_commit_is_not_called_a_pin(ref):
+    seed = _editorial_seed()
+    seed["consumes"][0]["ref"] = ref
+    try:
+        blocks = _editorial_blocks(seed)
+    except ValueError:
+        return  # an unusable ref may be refused outright, but never shown as a pin
+    for form, text in blocks.items():
+        assert " at `" not in text, form
+
+
+@pytest.mark.parametrize("metadata", [
+    None, "reference-only", {}, {"delivery": None}, {"delivery": ["reference-only"]},
+    {"delivery": "reference-only`\n## Injected"}, {"delivery": ""},
+])
+def test_a_missing_or_malformed_delivery_is_left_out(metadata):
+    seed = _editorial_seed()
+    seed["metadata"] = metadata
+    for form, text in _editorial_blocks(seed).items():
+        assert "elivery:" not in text and "Injected" not in text, form
+
+
 def test_identity_pointer_without_a_seed_is_the_plain_pointer(registry):
     pointer = generate_identity_pointer(
         "CLAUDE.md", "recursive-engine", "organvm-i-theoria", registry, None, timestamp=T1,
