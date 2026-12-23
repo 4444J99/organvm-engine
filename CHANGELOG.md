@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `context sync` keeps the final newline when it replaces the generated block in
+  `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`; it used to drop it on every changing
+  sync. A file that only lacks the newline is still left alone.
 - `organvm corpus render` publishes the corpus knowledge graph as six
   navigable markdown indices (`concept-index`, `provenance-map`,
   `spec-coverage`, `tag-analysis`, `cross-corpus-bridges`, `gaps`), by

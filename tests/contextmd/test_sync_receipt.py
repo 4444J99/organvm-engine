@@ -623,6 +623,44 @@ def test_custodied_unchanged_context_binds_exact_trailing_newline(tmp_path) -> N
     assert result["output_binding"]["bytes"] == len((section + "\n").encode())
 
 
+@pytest.mark.parametrize("ending", ["", "\n", "\n\n"])
+@pytest.mark.parametrize("manual", ["", "\n\n## Keep this"])
+@pytest.mark.parametrize("custodied", [False, True])
+def test_updated_context_ends_in_one_newline_and_settles(
+    tmp_path, ending, manual, custodied,
+) -> None:
+    from organvm_engine.contextmd import AUTO_END, AUTO_START
+    from organvm_engine.contextmd.sync import _inject_section_result
+
+    root = tmp_path if custodied else None
+    target = tmp_path / "AGENTS.md"
+    old = f"{AUTO_START}\nold\n{AUTO_END}"
+    new = f"{AUTO_START}\nnew\n{AUTO_END}"
+    target.write_text(f"# Title\n\n{old}{manual}{ending}", encoding="utf-8")
+
+    result = _inject_section_result(target, new, custody_root=root)
+
+    expected = f"# Title\n\n{new}{manual}\n".encode()
+    assert result["action"] == "updated"
+    assert target.read_bytes() == expected
+    if custodied:
+        assert result["output_binding"]["bytes"] == len(expected)
+    assert _inject_section_result(target, new, custody_root=root)["action"] == "unchanged"
+    assert target.read_bytes() == expected
+
+
+def test_a_missing_final_newline_alone_is_not_a_change(tmp_path) -> None:
+    from organvm_engine.contextmd import AUTO_END, AUTO_START
+    from organvm_engine.contextmd.sync import _inject_section_result
+
+    target = tmp_path / "AGENTS.md"
+    section = f"{AUTO_START}\nhello\n{AUTO_END}"
+    target.write_text(section, encoding="utf-8")
+
+    assert _inject_section_result(target, section)["action"] == "unchanged"
+    assert target.read_text(encoding="utf-8") == section
+
+
 def test_custodied_update_preserves_private_file_mode(tmp_path) -> None:
     from organvm_engine.contextmd import AUTO_END, AUTO_START
     from organvm_engine.contextmd.sync import _inject_section_result
@@ -1774,7 +1812,7 @@ def test_custody_restart_restores_exact_target_before_rendering(
             if boundary in ("before-rename", "after-rename"):
                 assert preimage["sha256"] == "sha256:" + hashlib.sha256(original.encode()).hexdigest()
     assert target.read_text().startswith("MANUAL PREFIX\n")
-    assert target.read_text().endswith("MANUAL SUFFIX")
+    assert target.read_text().endswith("MANUAL SUFFIX\n")
     assert target.stat().st_mode & 0o777 == 0o640
     assert not list(journal.glob("recovery-*.json"))
     assert not list(journal.glob("transaction-*"))
