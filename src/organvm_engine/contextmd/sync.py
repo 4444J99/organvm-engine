@@ -1434,7 +1434,7 @@ def _render_existing_context(
             return "unchanged", original_content, None
         return (
             "updated",
-            new_content,
+            new_content + "\n",  # the strip above took the file's final newline
             _build_change_record(file_path, "updated", old_section, new_section),
         )
 
