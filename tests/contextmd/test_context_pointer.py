@@ -18,6 +18,7 @@ from organvm_engine.contextmd.generator import (
     generate_identity_pointer,
     generate_repo_section,
 )
+from organvm_engine.contextmd.migrate import migrate_legacy
 from organvm_engine.contextmd.reader import is_pointer_block, read_generated_context
 from organvm_engine.contextmd.sync import _inject_section_result, sync_all, sync_repo
 from organvm_engine.registry.loader import load_registry
@@ -30,12 +31,29 @@ T2 = "2026-11-16T10:05:00Z"
 EXPECTED_POINTER = (
     f"{AUTO_START}\n"
     "If `.conductor/active-handoff.md` exists, read it before any work.\n"
+    "Generated system context is in `docs/organvm-context.md`. Read it when you need it.\n"
+    "If it has a Session Review Protocol, follow that before ending a session that changed files.\n"
+    "It is refreshed by `organvm context sync --write`. "
+    f"*Last synced: {T1}*\n"
+    f"{AUTO_END}"
+)
+
+# Wordings the generator wrote before; repos carry them until their next sync.
+_EARLIER_BODY = (
     "Generated system context (organ, edges, directives, task queue, density) is in "
     "`docs/organvm-context.md`.\n"
     "Read it when you need it; it is refreshed by `organvm context sync --write`. "
     f"*Last synced: {T1}*\n"
-    f"{AUTO_END}"
 )
+_HANDOFF_LINE = "If `.conductor/active-handoff.md` exists, read it before any work.\n"
+EARLIER_POINTERS = {
+    "first": f"{AUTO_START}\n{_EARLIER_BODY}{AUTO_END}",
+    "with-handoff": f"{AUTO_START}\n{_HANDOFF_LINE}{_EARLIER_BODY}{AUTO_END}",
+    "with-identity": (
+        f"{AUTO_START}\n### Edges\n- **Produces** → `ORGAN-V`: essay-templates\n\n"
+        f"{_EARLIER_BODY}{AUTO_END}"
+    ),
+}
 
 
 @pytest.fixture(autouse=True)
@@ -112,6 +130,53 @@ def test_pointer_is_a_short_block_with_the_sync_stamp_inside_it():
     inside = pointer.split(AUTO_START, 1)[1].split(AUTO_END, 1)[0]
     assert f"Last synced: {T1}" in inside
     assert is_pointer_block(inside)
+
+
+def test_pointer_names_no_section_the_document_may_lack():
+    # the same text points at workspace and organ documents, and these sections are optional
+    pointer = generate_context_pointer(T1).lower()
+    for section in ("edges", "directives", "task queue", "density"):
+        assert section not in pointer
+
+
+def test_the_review_the_pointer_asks_for_names_the_session_being_ended(workspace):
+    # several agents share a machine: the latest session is often someone else's
+    repo = repo_of(workspace)
+    (repo / "CLAUDE.md").write_text(f"# Manual\n\n{AUTO_START}\nold\n{AUTO_END}\n")
+    run_sync(workspace)
+    document = (repo / DOCUMENT).read_text()
+    assert "## Session Review Protocol" in document
+    assert "`organvm session review <id>` with this session's own ID" in document
+    assert "review --latest`" not in document
+
+
+@pytest.mark.parametrize("pointer", EARLIER_POINTERS.values(), ids=EARLIER_POINTERS.keys())
+def test_an_earlier_pointer_is_still_a_pointer_not_content(pointer, tmp_path):
+    text = f"# Manual\n\n{pointer}\n"
+    (tmp_path / "CLAUDE.md").write_text(text)
+    assert is_pointer_block(pointer)
+    assert read_generated_context(tmp_path) is None
+
+    report = migrate_legacy([tmp_path], write=True)
+
+    assert [item.action for item in report.files] == ["unchanged"]
+    assert not (tmp_path / DOCUMENT).exists()
+    assert (tmp_path / "CLAUDE.md").read_text() == text
+
+
+@pytest.mark.parametrize("pointer", EARLIER_POINTERS.values(), ids=EARLIER_POINTERS.keys())
+def test_sync_rewrites_an_earlier_pointer_in_place(pointer, workspace):
+    claude = repo_of(workspace) / "CLAUDE.md"
+    claude.write_text(f"# Manual\n\n{pointer}\n\n## Keep this\n")
+
+    run_sync(workspace)
+
+    text = claude.read_text()
+    assert "directives, task queue, density" not in text
+    assert "Generated system context is in `docs/organvm-context.md`." in text
+    assert text.count(AUTO_START) == text.count(AUTO_END) == 1
+    assert text.startswith("# Manual\n")
+    assert text.rstrip().endswith("## Keep this")
 
 
 # ── identity pointer ──────────────────────────────────────────────────

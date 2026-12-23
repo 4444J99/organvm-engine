@@ -19,18 +19,22 @@ from organvm_engine.contextmd import (
     INSTRUCTION_FILENAMES,
 )
 
-# The pointer's first line is its fingerprint: a legacy full block never
-# carries it, and an identity pointer carries it along with the repo's
-# identity lines, so a word cap can no longer tell them apart.
-_POINTER_SENTENCE = (
+# The sentence naming the document is the pointer's fingerprint: a legacy full
+# block never carries it, and an identity pointer carries it along with the
+# repo's identity lines, so a word cap can no longer tell them apart. Every
+# wording ever written stays listed: a pointer stands in a repo until its next
+# sync, and one that is not recognised would be read or migrated as content.
+POINTER_SENTENCES = (
+    f"Generated system context is in `{CONTEXT_DOCUMENT_RELPATH}`",
     "Generated system context (organ, edges, directives, task queue, density) is in"
+    f" `{CONTEXT_DOCUMENT_RELPATH}`",
 )
 _BLOCK_PATTERN = re.compile(re.escape(AUTO_START) + r"(.*?)" + re.escape(AUTO_END), re.DOTALL)
 
 
 def is_pointer_block(block: str) -> bool:
     """Return whether an AUTO block is the pointer rather than generated text."""
-    return CONTEXT_DOCUMENT_RELPATH in block and _POINTER_SENTENCE in block
+    return any(sentence in block for sentence in POINTER_SENTENCES)
 
 
 def read_generated_context(directory: Path | str) -> str | None:

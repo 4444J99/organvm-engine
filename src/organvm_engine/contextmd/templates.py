@@ -69,12 +69,19 @@ This repo participates in the **{organ_key} ({organ_name})** swarm.{delivery_sen
 """
 
 # ── Pointer (CLAUDE.md / GEMINI.md / AGENTS.md at every level) ────
+#
+# One text serves the workspace, organ and repo levels, so it names no section
+# as present: which ones a document holds depends on its level and on the data
+# at sync time. A rule that binds without being looked up is stated here.
+# ``reader.POINTER_SENTENCES`` recognises a pointer by its sentence; when the
+# wording changes, add the new one there and keep the old.
 
 POINTER_SECTION = """\
 <!-- ORGANVM:AUTO:START -->
 If `.conductor/active-handoff.md` exists, read it before any work.
-Generated system context (organ, edges, directives, task queue, density) is in `{context_path}`.
-Read it when you need it; it is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
+Generated system context is in `{context_path}`. Read it when you need it.
+If it has a Session Review Protocol, follow that before ending a session that changed files.
+It is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
 <!-- ORGANVM:AUTO:END -->"""
 
 # ── Identity pointer (repo instruction files) ───────────────────────
@@ -92,8 +99,9 @@ IDENTITY_POINTER_SECTION = """\
 {identity_block}
 
 If `.conductor/active-handoff.md` exists, read it before any work.
-Generated system context (organ, edges, directives, task queue, density) is in `{context_path}`.
-Read it when you need it; it is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
+Generated system context is in `{context_path}`. Read it when you need it.
+If it has a Session Review Protocol, follow that before ending a session that changed files.
+It is refreshed by `organvm context sync --write`. *Last synced: {timestamp}*
 <!-- ORGANVM:AUTO:END -->"""
 
 # ── Shared generated context file (docs/organvm-context.md) ───────
@@ -171,7 +179,7 @@ SESSION_REVIEW_SECTION = """\
 ## Session Review Protocol
 
 At the end of each session that produces or modifies files:
-1. Run `organvm session review --latest` to get a session summary
+1. Run `organvm session review <id>` with this session's own ID to get its summary (`--latest` may pick another agent's session)
 2. Check for unimplemented plans: `organvm session plans --project .`
 3. Export significant sessions: `organvm session export <id> --slug <slug>`
 4. Run `organvm prompts distill --dry-run` to detect uncovered operational patterns
