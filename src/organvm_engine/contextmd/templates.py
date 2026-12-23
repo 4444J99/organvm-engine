@@ -179,7 +179,7 @@ SESSION_REVIEW_SECTION = """\
 ## Session Review Protocol
 
 At the end of each session that produces or modifies files:
-1. Run `organvm session review --latest` to get a session summary
+1. Run `organvm session review <id>` with this session's own ID to get its summary (`--latest` may pick another agent's session)
 2. Check for unimplemented plans: `organvm session plans --project .`
 3. Export significant sessions: `organvm session export <id> --slug <slug>`
 4. Run `organvm prompts distill --dry-run` to detect uncovered operational patterns

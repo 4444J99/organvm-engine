@@ -139,6 +139,17 @@ def test_pointer_names_no_section_the_document_may_lack():
         assert section not in pointer
 
 
+def test_the_review_the_pointer_asks_for_names_the_session_being_ended(workspace):
+    # several agents share a machine: the latest session is often someone else's
+    repo = repo_of(workspace)
+    (repo / "CLAUDE.md").write_text(f"# Manual\n\n{AUTO_START}\nold\n{AUTO_END}\n")
+    run_sync(workspace)
+    document = (repo / DOCUMENT).read_text()
+    assert "## Session Review Protocol" in document
+    assert "`organvm session review <id>` with this session's own ID" in document
+    assert "review --latest`" not in document
+
+
 @pytest.mark.parametrize("pointer", EARLIER_POINTERS.values(), ids=EARLIER_POINTERS.keys())
 def test_an_earlier_pointer_is_still_a_pointer_not_content(pointer, tmp_path):
     text = f"# Manual\n\n{pointer}\n"
