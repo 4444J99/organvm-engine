@@ -54,12 +54,11 @@ def _read_yaml_hub(path: Path) -> dict[str, Any] | None:
         return None
     if not isinstance(doc, dict) or not isinstance(doc.get("schema"), str):
         return None
-    units = [
-        u
-        for key in ("businesses", "ventures")
-        for u in (doc.get(key) if isinstance(doc.get(key), list) else [])
-        if isinstance(u, dict)
-    ]
+    units: list[dict[str, Any]] = []
+    for key in ("businesses", "ventures"):
+        rows = doc.get(key)
+        if isinstance(rows, list):
+            units.extend(u for u in rows if isinstance(u, dict))
     if not units or not any(isinstance(u.get("id"), str) for u in units):
         return None
     return {"schema": doc["schema"], "units": [{"id": u["id"], "state": u.get("state"), "repository": u.get("repository")} for u in units if isinstance(u.get("id"), str)]}
