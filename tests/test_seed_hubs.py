@@ -69,3 +69,38 @@ def test_workspace_manifest_scopes_hub_discovery(tmp_path):
     _repo(tmp_path, "hub-a", {"manifest.yaml": YAML_HUB})
     assert [h.repo_dir.name for h in discover_hubs(tmp_path, orgs=["no-such-org"])] == []
     assert len(discover_hubs(tmp_path, orgs=[ORG])) == 1
+
+
+def test_deeply_nested_manifest_does_not_stop_discovery(tmp_path):
+    _repo(tmp_path, "deep", {"manifest.yaml": "schema: s.v1\nextra: " + "[" * 1100 + "]" * 1100 + "\nventures: [{id: a}]\n"})
+    _repo(tmp_path, "deep-json", {"organ/manifest.json": '{"organ":"x","siblings":{"a":"o/a"},"extra":' + "[" * 1100 + "]" * 1100 + "}"})
+    _repo(tmp_path, "real", {"manifest.yaml": YAML_HUB})
+    assert "real" in [h.repo_dir.name for h in discover_hubs(tmp_path)]
+
+
+def test_filesystem_errors_while_probing_one_candidate_do_not_stop_discovery(tmp_path, monkeypatch):
+    _repo(tmp_path, "locked", {"organ/manifest.json": json.dumps({"organ": "x", "siblings": {"a": "o/a"}})})
+    _repo(tmp_path, "real", {"manifest.yaml": YAML_HUB})
+    real_is_file = Path.is_file
+
+    def flaky(self):
+        if "locked" in self.parts and self.name != "locked":
+            raise PermissionError(13, "denied", str(self))
+        return real_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", flaky)
+    assert [h.repo_dir.name for h in discover_hubs(tmp_path)] == ["real"]
+
+
+def test_unreadable_org_directory_is_skipped(tmp_path, monkeypatch):
+    _repo(tmp_path, "real", {"manifest.yaml": YAML_HUB})
+    real_iterdir = Path.iterdir
+
+    def broken(self):
+        if self.name == "other-org":
+            raise PermissionError(13, "denied", str(self))
+        return real_iterdir(self)
+
+    (tmp_path / "other-org").mkdir()
+    monkeypatch.setattr(Path, "iterdir", broken)
+    assert [h.repo_dir.name for h in discover_hubs(tmp_path, orgs=["other-org", ORG])] == ["real"]

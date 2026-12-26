@@ -50,7 +50,7 @@ class HubSeed:
 def _read_yaml_hub(path: Path) -> dict[str, Any] | None:
     try:
         doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, yaml.YAMLError):
+    except (OSError, ValueError, RecursionError, yaml.YAMLError):
         return None
     if not isinstance(doc, dict) or not isinstance(doc.get("schema"), str):
         return None
@@ -67,7 +67,7 @@ def _read_yaml_hub(path: Path) -> dict[str, Any] | None:
 def _read_json_hub(path: Path) -> dict[str, Any] | None:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(doc, dict) or not isinstance(doc.get("organ"), str) or not isinstance(doc.get("siblings"), dict):
         return None
@@ -84,14 +84,25 @@ _READERS = (
 
 
 def read_hub(repo_dir: Path) -> HubSeed | None:
-    """Return the hub described by ``repo_dir``'s manifest, or None when it is not a hub."""
-    if (repo_dir / "seed.yaml").is_file():
-        return None
+    """Return the hub described by ``repo_dir``'s manifest, or None when it is not a hub.
+
+    One unreadable candidate never interrupts discovery of the rest: a filesystem error while
+    probing, a parser that runs out of recursion depth, or a malformed manifest all make that
+    candidate (or that one manifest shape) not-a-hub.
+    """
+    try:
+        if (repo_dir / "seed.yaml").is_file():
+            return None
+    except OSError:
+        return None  # cannot tell whether the seed contract applies; skip the candidate
     for rel, kind, reader in _READERS:
         manifest = repo_dir / rel
-        if not manifest.is_file():
+        try:
+            if not manifest.is_file():
+                continue
+            parsed = reader(manifest)
+        except (OSError, RecursionError):
             continue
-        parsed = reader(manifest)
         if parsed is None:
             continue
         seed = {
@@ -111,9 +122,17 @@ def discover_hubs(workspace: Path | str | None = None, orgs: list[str] | None = 
     hubs: list[HubSeed] = []
     for org_name in scan_org_names(ws, orgs):
         org_dir = ws / org_name
-        if not org_dir.is_dir():
+        try:
+            if not org_dir.is_dir():
+                continue
+            candidates = sorted(org_dir.iterdir())
+        except OSError:
             continue
-        for repo_dir in sorted(org_dir.iterdir()):
-            if repo_dir.is_dir() and (hub := read_hub(repo_dir)) is not None:
+        for repo_dir in candidates:
+            try:
+                is_repo = repo_dir.is_dir()
+            except OSError:
+                continue
+            if is_repo and (hub := read_hub(repo_dir)) is not None:
                 hubs.append(hub)
     return sorted(hubs, key=lambda h: str(h.repo_dir))
