@@ -2,6 +2,7 @@
 
 from organvm_engine.seed.discover import discover_seeds
 from organvm_engine.seed.graph import build_seed_graph
+from organvm_engine.seed.hubs import HubSeed, discover_hubs
 from organvm_engine.seed.manifest import is_partial_workspace, load_workspace_manifest
 from organvm_engine.seed.ownership import (
     actor_access,
@@ -23,6 +24,8 @@ from organvm_engine.seed.signals import (
 
 __all__ = [
     "discover_seeds",
+    "discover_hubs",
+    "HubSeed",
     "read_seed",
     "build_seed_graph",
     "has_ownership",
