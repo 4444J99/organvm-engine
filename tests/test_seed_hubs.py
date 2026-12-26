@@ -54,3 +54,18 @@ def test_unrelated_manifests_are_not_hubs(tmp_path):
     _repo(tmp_path, "bad-json", {"organ/manifest.json": "{not json"})
     assert discover_hubs(tmp_path) == []
     assert read_hub(tmp_path / ORG / "missing") is None
+
+
+def test_malformed_manifests_do_not_abort_discovery(tmp_path):
+    _repo(tmp_path, "odd-units", {"manifest.yaml": "schema: s.v1\nventures: 3\n"})
+    (tmp_path / ORG / "bad-utf8").mkdir()
+    (tmp_path / ORG / "bad-utf8" / "manifest.yaml").write_bytes(b"\xff\xfe\x00")
+    _repo(tmp_path, "no-repos", {"organ/manifest.json": json.dumps({"organ": "x", "siblings": {"one": 42}})})
+    _repo(tmp_path, "real", {"manifest.yaml": YAML_HUB})
+    assert [h.repo_dir.name for h in discover_hubs(tmp_path)] == ["real"]
+
+
+def test_workspace_manifest_scopes_hub_discovery(tmp_path):
+    _repo(tmp_path, "hub-a", {"manifest.yaml": YAML_HUB})
+    assert [h.repo_dir.name for h in discover_hubs(tmp_path, orgs=["no-such-org"])] == []
+    assert len(discover_hubs(tmp_path, orgs=[ORG])) == 1

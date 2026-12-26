@@ -26,8 +26,8 @@ from typing import Any
 
 import yaml
 
-from organvm_engine.organ_config import organ_org_dirs
 from organvm_engine.paths import workspace_root
+from organvm_engine.seed.discover import scan_org_names
 
 KIND_YAML = "hub-manifest-yaml"
 KIND_ORGAN_JSON = "hub-organ-manifest-json"
@@ -50,11 +50,16 @@ class HubSeed:
 def _read_yaml_hub(path: Path) -> dict[str, Any] | None:
     try:
         doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
+    except (OSError, ValueError, yaml.YAMLError):
         return None
     if not isinstance(doc, dict) or not isinstance(doc.get("schema"), str):
         return None
-    units = [u for key in ("businesses", "ventures") for u in doc.get(key) or [] if isinstance(u, dict)]
+    units = [
+        u
+        for key in ("businesses", "ventures")
+        for u in (doc.get(key) if isinstance(doc.get(key), list) else [])
+        if isinstance(u, dict)
+    ]
     if not units or not any(isinstance(u.get("id"), str) for u in units):
         return None
     return {"schema": doc["schema"], "units": [{"id": u["id"], "state": u.get("state"), "repository": u.get("repository")} for u in units if isinstance(u.get("id"), str)]}
@@ -68,6 +73,8 @@ def _read_json_hub(path: Path) -> dict[str, Any] | None:
     if not isinstance(doc, dict) or not isinstance(doc.get("organ"), str) or not isinstance(doc.get("siblings"), dict):
         return None
     units = [{"id": str(k), "state": None, "repository": v} for k, v in doc["siblings"].items() if isinstance(v, str)]
+    if not units:
+        return None
     return {"schema": doc["organ"], "units": units}
 
 
@@ -103,7 +110,7 @@ def discover_hubs(workspace: Path | str | None = None, orgs: list[str] | None = 
     """Walk ``<workspace>/<org>/<repo>`` and return the hubs that have no root seed.yaml."""
     ws = Path(workspace) if workspace else workspace_root()
     hubs: list[HubSeed] = []
-    for org_name in orgs if orgs is not None else organ_org_dirs():
+    for org_name in scan_org_names(ws, orgs):
         org_dir = ws / org_name
         if not org_dir.is_dir():
             continue
