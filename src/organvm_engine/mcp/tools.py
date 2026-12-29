@@ -301,13 +301,18 @@ def governance_impact(
 def seed_discover(workspace: str | None = None) -> dict[str, Any]:
     """List discovered seed.yaml files as ``org/repo`` identities."""
     from organvm_engine.seed.discover import discover_seeds
+    from organvm_engine.seed.hubs import discover_hubs
 
     seeds = discover_seeds(workspace)
     found = []
     for path in seeds:
         parts = path.parts
         found.append({"org": parts[-3], "repo": parts[-2], "path": str(path)})
-    return {"total": len(found), "seeds": found}
+    hubs = [
+        {"org": h.seed["org"], "repo": h.seed["repo"], "kind": h.kind, "path": str(h.manifest_path)}
+        for h in discover_hubs(workspace)
+    ]
+    return {"total": len(found), "seeds": found, "hubs": hubs}
 
 
 def seed_validate(workspace: str | None = None) -> dict[str, Any]:

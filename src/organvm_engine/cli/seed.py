@@ -63,6 +63,7 @@ def cmd_seed_ownership(args: argparse.Namespace) -> int:
 
 def cmd_seed_discover(args: argparse.Namespace) -> int:
     from organvm_engine.seed.discover import discover_seeds
+    from organvm_engine.seed.hubs import discover_hubs
 
     seeds = discover_seeds(args.workspace)
     print(f"Found {len(seeds)} seed.yaml files:\n")
@@ -72,6 +73,11 @@ def cmd_seed_discover(args: argparse.Namespace) -> int:
         repo = parts[-2]
         org = parts[-3]
         print(f"  {org}/{repo}")
+    hubs = discover_hubs(args.workspace)
+    if hubs:
+        print(f"\nFound {len(hubs)} hubs declared by their own manifest (no root seed.yaml):\n")
+        for hub in hubs:
+            print(f"  {hub.identity}  [{hub.kind}: {hub.seed['metadata']['manifest']}]")
     return 0
 
 
